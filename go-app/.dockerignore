@@ -1,3 +1,6 @@
-Dockerfile*
-*.env
-gha-creds-*.json
+# 必要なものだけをビルドコンテキストに含める
+*
+!go.mod
+!go.sum
+!**/*.go
+tmp/
