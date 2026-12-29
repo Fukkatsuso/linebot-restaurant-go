@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/Fukkatsuso/linebot-restaurant-go/go-app/places"
-	"github.com/line/line-bot-sdk-go/linebot"
+	"github.com/line/line-bot-sdk-go/v8/linebot"
 )
 
 var (
@@ -103,9 +103,9 @@ func SearchConfirmWindow(q *Query) *linebot.TemplateMessage {
 		label["changeKeyword"] = "キーワードを設定し直す"
 	}
 	actions := []linebot.TemplateAction{
-		linebot.NewPostbackAction("距離で絞り込み", PostbackJSON(PostbackActionChangeRadius, q), "", ""),
-		linebot.NewPostbackAction(label["changeKeyword"], PostbackJSON(PostbackActionChangeKeyword, q), "", ""),
-		linebot.NewPostbackAction("検索する", PostbackJSON(PostbackActionNearbySearch, q), "", ""),
+		linebot.NewPostbackAction("距離で絞り込み", PostbackJSON(PostbackActionChangeRadius, q), "", "", "", ""),
+		linebot.NewPostbackAction(label["changeKeyword"], PostbackJSON(PostbackActionChangeKeyword, q), "", "", "", ""),
+		linebot.NewPostbackAction("検索する", PostbackJSON(PostbackActionNearbySearch, q), "", "", "", ""),
 	}
 	buttons := linebot.NewButtonsTemplate("", "絞り込みますか？", searchStatus(q), actions...)
 	return linebot.NewTemplateMessage("確認ボタン", buttons)
@@ -126,7 +126,7 @@ func RadiusQuickReply(q *Query) linebot.SendingMessage {
 	for i := range radiusKey {
 		q.Radius = radiusValue[i]
 		postbackString := PostbackJSON(PostbackActionUpdateRadius, q)
-		b := linebot.NewQuickReplyButton("", linebot.NewPostbackAction(radiusKey[i], postbackString, "", radiusKey[i]))
+		b := linebot.NewQuickReplyButton("", linebot.NewPostbackAction(radiusKey[i], postbackString, "", radiusKey[i], "", ""))
 		buttons = append(buttons, b)
 	}
 	textMsg := linebot.NewTextMessage("検索範囲を選択してネ")
@@ -185,7 +185,7 @@ func (p *NearbyPlace) MarshalBubble() *linebot.BubbleContainer {
 			Contents: []linebot.FlexComponent{
 				&linebot.ButtonComponent{
 					Type:   linebot.FlexComponentTypeButton,
-					Action: linebot.NewPostbackAction("お気に入りに登録", PostbackJSON(PostbackActionAddFavorite, &info), "", ""),
+					Action: linebot.NewPostbackAction("お気に入りに登録", PostbackJSON(PostbackActionAddFavorite, &info), "", "", "", ""),
 					Height: linebot.FlexButtonHeightTypeSm,
 				},
 				&linebot.ButtonComponent{
@@ -238,7 +238,7 @@ func (p *FavoritePlace) MarshalBubble() *linebot.BubbleContainer {
 			Contents: []linebot.FlexComponent{
 				&linebot.ButtonComponent{
 					Type:   linebot.FlexComponentTypeButton,
-					Action: linebot.NewPostbackAction("お気に入りから削除", PostbackJSON(PostbackActionDeleteFavorite, &info), "", ""),
+					Action: linebot.NewPostbackAction("お気に入りから削除", PostbackJSON(PostbackActionDeleteFavorite, &info), "", "", "", ""),
 					Height: linebot.FlexButtonHeightTypeSm,
 				},
 				&linebot.ButtonComponent{

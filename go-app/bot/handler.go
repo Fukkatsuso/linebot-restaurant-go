@@ -11,7 +11,7 @@ import (
 	"cloud.google.com/go/datastore"
 	mystore "github.com/Fukkatsuso/linebot-restaurant-go/go-app/datastore"
 	"github.com/Fukkatsuso/linebot-restaurant-go/go-app/places"
-	"github.com/line/line-bot-sdk-go/linebot"
+	"github.com/line/line-bot-sdk-go/v8/linebot"
 )
 
 const (

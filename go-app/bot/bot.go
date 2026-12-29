@@ -2,7 +2,7 @@ package bot
 
 import (
 	"cloud.google.com/go/datastore"
-	"github.com/line/line-bot-sdk-go/linebot"
+	"github.com/line/line-bot-sdk-go/v8/linebot"
 )
 
 type Bot struct {

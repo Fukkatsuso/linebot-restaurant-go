@@ -4,6 +4,5 @@ REFERENCES.md
 *.env
 /go-app/.gcloudignore
 /go-app/server
-/go-app/go.sum
 /go-app/tmp/
 /datastore/.data/

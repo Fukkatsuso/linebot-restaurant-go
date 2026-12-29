@@ -9,7 +9,7 @@ import (
 	"cloud.google.com/go/datastore"
 	"github.com/Fukkatsuso/linebot-restaurant-go/go-app/bot"
 	"github.com/Fukkatsuso/linebot-restaurant-go/go-app/config"
-	"github.com/line/line-bot-sdk-go/linebot"
+	"github.com/line/line-bot-sdk-go/v8/linebot"
 )
 
 func main() {

@@ -1,22 +1,18 @@
 # base
-FROM golang:1.14.4-alpine3.12 AS base
-
-RUN apk --no-cache add \
-        git 
+FROM golang:1.27.5-alpine AS base
 
 WORKDIR /go/src/github.com/Fukkatsuso/linebot-restaurant-go/go-app
 
-COPY go.mod .
+COPY go.mod go.sum ./
 
 RUN go mod download
 
 # dev
 FROM base AS dev
 
-RUN go get \
-        github.com/pilu/fresh
+RUN go install github.com/air-verse/air@v1.68.0
 
-CMD [ "fresh" ]
+CMD [ "air" ]
 
 # builder
 FROM base AS builder
