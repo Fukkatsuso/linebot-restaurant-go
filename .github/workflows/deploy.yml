@@ -26,6 +26,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      id-token: write # Workload Identity Federation 用のOIDCトークン発行
     defaults:
       run:
         working-directory: go-app
@@ -46,7 +47,8 @@ jobs:
       - name: Google auth
         uses: google-github-actions/auth@v3.1.0
         with:
-          credentials_json: ${{ secrets.GCP_SA_KEY }}
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
 
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v3.0.1

@@ -45,7 +45,7 @@ gcloud services enable cloudbilling.googleapis.com
 gcloud services enable cloudbuild.googleapis.com
 ```
 
-3. サービスアカウント, サービスアカウントキーの作成
+3. サービスアカウントの作成
 ```sh
 export SA_NAME=githubactions
 gcloud iam service-accounts create ${SA_NAME} \
@@ -54,9 +54,6 @@ gcloud iam service-accounts create ${SA_NAME} \
 gcloud iam service-accounts list
 
 export IAM_ACCOUNT=${SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com
-
-gcloud iam service-accounts keys create ~/${PROJECT_ID}/${SA_NAME}/key.json \
-  --iam-account ${IAM_ACCOUNT}
 ```
 
 4. role付与 - [参考](https://cloud.google.com/run/docs/reference/iam/roles?hl=ja#additional-configuration)
@@ -66,9 +63,43 @@ gcloud projects add-iam-policy-binding ${PROJECT_ID} --member="serviceAccount:${
 gcloud projects add-iam-policy-binding ${PROJECT_ID} --member="serviceAccount:${IAM_ACCOUNT}" \
   --role="roles/artifactregistry.writer"
 
-export PROJECT_NUMBER=XXXXXXXXXXXX
+export PROJECT_NUMBER=$(gcloud projects describe ${PROJECT_ID} --format="value(projectNumber)")
 gcloud iam service-accounts add-iam-policy-binding ${PROJECT_NUMBER}-compute@developer.gserviceaccount.com --member="serviceAccount:${IAM_ACCOUNT}" \
   --role="roles/iam.serviceAccountUser"
+```
+
+5. Workload Identity Federation の設定 - [参考](https://github.com/google-github-actions/auth#workload-identity-federation-through-a-service-account)
+
+サービスアカウントキーは使わず、GitHub Actions の OIDC トークンで認証する。
+このリポジトリの master ブランチで動くワークフローだけを許可する(IDは改名や再取得の影響を受けない数値ID)。
+```sh
+gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project=${PROJECT_ID}
+
+# gh api repos/Fukkatsuso/linebot-restaurant-go -q .id
+export REPO_ID=244607746
+
+gcloud iam workload-identity-pools create github \
+  --project=${PROJECT_ID} \
+  --location=global \
+  --display-name="GitHub Actions"
+
+gcloud iam workload-identity-pools providers create-oidc linebot-restaurant-go \
+  --project=${PROJECT_ID} \
+  --location=global \
+  --workload-identity-pool=github \
+  --display-name="linebot-restaurant-go" \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref" \
+  --attribute-condition="assertion.repository_id == '${REPO_ID}' && assertion.ref == 'refs/heads/master'"
+
+gcloud iam service-accounts add-iam-policy-binding ${IAM_ACCOUNT} \
+  --project=${PROJECT_ID} \
+  --role="roles/iam.workloadIdentityUser" \
+  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository_id/${REPO_ID}"
+
+# GitHub Secret に登録する値
+echo "GCP_WORKLOAD_IDENTITY_PROVIDER: projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/providers/linebot-restaurant-go"
+echo "GCP_SERVICE_ACCOUNT: ${IAM_ACCOUNT}"
 ```
 
 ### GitHub Secret
@@ -78,11 +109,8 @@ gcloud iam service-accounts add-iam-policy-binding ${PROJECT_NUMBER}-compute@dev
 - GCP_PLACES_API_KEY
 - GCP_PROJECT: プロジェクトID
 - GCP_REGION: Cloud Runのリージョン
-- GCP_SA_KEY: サービスアカウントのJSON鍵をBase64エンコード
-  ```sh
-  # Cloud Shell
-  openssl base64 -in ~/${PROJECT_ID}/${SA_NAME}/key.json
-  ```
+- GCP_WORKLOAD_IDENTITY_PROVIDER: Workload Identity Provider のリソース名(手順5の出力)
+- GCP_SERVICE_ACCOUNT: デプロイ用サービスアカウントのメールアドレス(手順5の出力)
 
 ### GitHubへPush
 - masterブランチへ
