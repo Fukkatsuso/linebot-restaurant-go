@@ -6,23 +6,42 @@ on:
       - master
     paths-ignore:
       - "datastore/**"
+      - "docker-compose.yml"
       - "README.md"
       - ".gitignore"
+      - ".github/dependabot.yml"
+      - ".github/workflows/verify-lockfile.yml"
 
-env:
-  GCP_PROJECT: ${{ secrets.GCP_PROJECT }}
-  GCP_REGION: ${{ secrets.GCP_REGION }}
-  IMAGE: asia-northeast1-docker.pkg.dev/${{ secrets.GCP_PROJECT }}/restaurant-search/image:${{ github.sha }}
+# 権限はジョブごとに必要最小限を付与する
+permissions: {}
+
+# デプロイの同時実行を防ぐ(実行中のデプロイは中断しない)
+concurrency:
+  group: deploy
+  cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: go-app
+    env:
+      GCP_PROJECT: ${{ secrets.GCP_PROJECT }}
+      GCP_REGION: ${{ secrets.GCP_REGION }}
+      IMAGE: asia-northeast1-docker.pkg.dev/${{ secrets.GCP_PROJECT }}/restaurant-search/image:${{ github.sha }}
 
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      # GCPの認証情報を持たない状態でビルドする
+      - name: Build a docker image
+        run: docker build -f Dockerfile --target release -t "$IMAGE" .
 
       - name: Google auth
         uses: google-github-actions/auth@v3.1.0
@@ -33,25 +52,33 @@ jobs:
         uses: google-github-actions/setup-gcloud@v3.0.1
 
       - name: Configure docker
-        run: gcloud auth configure-docker asia-northeast1-docker.pkg.dev
-
-      - name: Build a docker image
-        run: docker build -f Dockerfile --target release -t $IMAGE .
+        run: gcloud auth configure-docker asia-northeast1-docker.pkg.dev --quiet
 
       - name: Push the docker image
-        run: docker push $IMAGE
+        id: push
+        run: |
+          docker push "$IMAGE"
+          image_with_digest="$(docker image inspect --format '{{join .RepoDigests "\n"}}' "$IMAGE" | grep -F "${IMAGE%:*}@")"
+          echo "digest=${image_with_digest##*@}" >> "$GITHUB_OUTPUT"
 
+      # タグは後から差し替え可能なので、pushしたイメージのdigestを指定してデプロイする
       - name: Deploy to Cloud Run
+        env:
+          IMAGE_DIGEST: ${{ steps.push.outputs.digest }}
+          LINE_CHANNEL_ID: ${{ secrets.LINE_CHANNEL_ID }}
+          LINE_CHANNEL_SECRET: ${{ secrets.LINE_CHANNEL_SECRET }}
+          LINE_CHANNEL_TOKEN: ${{ secrets.LINE_CHANNEL_TOKEN }}
+          GCP_PLACES_API_KEY: ${{ secrets.GCP_PLACES_API_KEY }}
         run: |
           gcloud run deploy restaurant-search \
-            --image $IMAGE \
-            --project $GCP_PROJECT \
-            --region $GCP_REGION \
+            --image "${IMAGE%:*}@${IMAGE_DIGEST}" \
+            --project "$GCP_PROJECT" \
+            --region "$GCP_REGION" \
             --platform managed \
-            --set-env-vars "LINE_CHANNEL_ID=${{ secrets.LINE_CHANNEL_ID }}" \
-            --set-env-vars "LINE_CHANNEL_SECRET=${{ secrets.LINE_CHANNEL_SECRET }}" \
-            --set-env-vars "LINE_CHANNEL_TOKEN=${{ secrets.LINE_CHANNEL_TOKEN }}" \
-            --set-env-vars "GCP_PLACES_API_KEY=${{ secrets.GCP_PLACES_API_KEY }}" \
+            --set-env-vars "LINE_CHANNEL_ID=$LINE_CHANNEL_ID" \
+            --set-env-vars "LINE_CHANNEL_SECRET=$LINE_CHANNEL_SECRET" \
+            --set-env-vars "LINE_CHANNEL_TOKEN=$LINE_CHANNEL_TOKEN" \
+            --set-env-vars "GCP_PLACES_API_KEY=$GCP_PLACES_API_KEY" \
             --set-env-vars "DATASTORE_PROJECT_ID=$GCP_PROJECT" \
             --allow-unauthenticated \
             --quiet
